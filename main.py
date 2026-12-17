@@ -4,6 +4,7 @@ import urllib.parse
 import certifi
 import ssl
 import requests
+import socket
 
 import requests
 from fastapi import FastAPI, Header, HTTPException
@@ -25,6 +26,44 @@ BLOCK_MARKERS = [
 
 class Req(BaseModel):
     url: str
+
+
+@app.get("/tls-check")
+def tls_check():
+    host = "icetrade.by"
+
+    results = {}
+
+    ca_sources = {
+        "certifi": certifi.where(),
+        "system": "/usr/lib/ssl/cert.pem"
+    }
+
+    for name, ca_file in ca_sources.items():
+        try:
+            context = ssl.create_default_context(cafile=ca_file)
+
+            with socket.create_connection((host, 443), timeout=15) as sock:
+                with context.wrap_socket(sock, server_hostname=host) as tls:
+                    cert = tls.getpeercert()
+
+                    results[name] = {
+                        "ok": True,
+                        "tls_version": tls.version(),
+                        "issuer": cert.get("issuer"),
+                        "subject": cert.get("subject")
+                    }
+
+        except Exception as e:
+            results[name] = {
+                "ok": False,
+                "error_type": type(e).__name__,
+                "error": str(e),
+                "verify_code": getattr(e, "verify_code", None),
+                "verify_message": getattr(e, "verify_message", None)
+            }
+
+    return results
 
 
 @app.get("/ssl-diagnostic")
