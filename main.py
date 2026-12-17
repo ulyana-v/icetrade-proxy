@@ -2,6 +2,8 @@ import os
 import time
 import urllib.parse
 import certifi
+import ssl
+import requests
 
 import requests
 from fastapi import FastAPI, Header, HTTPException
@@ -23,6 +25,17 @@ BLOCK_MARKERS = [
 
 class Req(BaseModel):
     url: str
+
+
+@app.get("/ssl-diagnostic")
+def ssl_diagnostic():
+    return {
+        "openssl": ssl.OPENSSL_VERSION,
+        "certifi_version": certifi.__version__,
+        "certifi_path": certifi.where(),
+        "requests_version": requests.__version__,
+        "verify_paths": ssl.get_default_verify_paths().__dict__
+    }
 
 
 def looks_ok(r: requests.Response) -> bool:
