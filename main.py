@@ -1,6 +1,7 @@
 import os
 import time
 import urllib.parse
+import certifi
 
 import requests
 from fastapi import FastAPI, Header, HTTPException
@@ -28,8 +29,15 @@ def looks_ok(r: requests.Response) -> bool:
     return r.status_code == 200 and not any(m in r.text for m in BLOCK_MARKERS)
 
 
+# def get_direct(url: str):
+#     return requests.get(url, headers=HEADERS, timeout=30)
 def get_direct(url: str):
-    return requests.get(url, headers=HEADERS, timeout=30)
+    return requests.get(
+        url,
+        headers=HEADERS,
+        timeout=30,
+        verify=certifi.where()
+    )
 
 
 def get_translate(url: str):
