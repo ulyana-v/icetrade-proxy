@@ -29,12 +29,21 @@ class Req(BaseModel):
 
 @app.get("/ssl-diagnostic")
 def ssl_diagnostic():
+    paths = ssl.get_default_verify_paths()
+
     return {
         "openssl": ssl.OPENSSL_VERSION,
         "certifi_version": certifi.__version__,
         "certifi_path": certifi.where(),
         "requests_version": requests.__version__,
-        "verify_paths": ssl.get_default_verify_paths().__dict__
+        "verify_paths": {
+            "cafile": paths.cafile,
+            "capath": paths.capath,
+            "openssl_cafile": paths.openssl_cafile,
+            "openssl_capath": paths.openssl_capath,
+            "openssl_cafile_env": paths.openssl_cafile_env,
+            "openssl_capath_env": paths.openssl_capath_env
+        }
     }
 
 
