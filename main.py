@@ -43,22 +43,67 @@ def health():
     return {"ok": True}
 
 
+# @app.post("/fetch")
+# def fetch(body: Req, x_token: str = Header(default="")):
+#     if x_token != API_TOKEN:
+#         raise HTTPException(status_code=401, detail="bad token")
+
+#     attempts = []
+#     for attempt in range(3):
+#         for via, fn in (("direct", get_direct), ("translate", get_translate)):
+#             try:
+#                 r = fn(body.url)
+#                 attempts.append(f"{via}:{r.status_code}")
+#                 if looks_ok(r):
+#                     return {"ok": True, "via": via, "html": r.text,
+#                             "attempts": attempts}
+#             except requests.RequestException as e:
+#                 attempts.append(f"{via}:{type(e).__name__}")
+    #     time.sleep(2 * (attempt + 1))
+
+    # return {"ok": False, "via": None, "html": "", "attempts": attempts}
+
 @app.post("/fetch")
 def fetch(body: Req, x_token: str = Header(default="")):
     if x_token != API_TOKEN:
         raise HTTPException(status_code=401, detail="bad token")
 
     attempts = []
-    for attempt in range(3):
-        for via, fn in (("direct", get_direct), ("translate", get_translate)):
-            try:
-                r = fn(body.url)
-                attempts.append(f"{via}:{r.status_code}")
-                if looks_ok(r):
-                    return {"ok": True, "via": via, "html": r.text,
-                            "attempts": attempts}
-            except requests.RequestException as e:
-                attempts.append(f"{via}:{type(e).__name__}")
-        time.sleep(2 * (attempt + 1))
 
-    return {"ok": False, "via": None, "html": "", "attempts": attempts}
+    try:
+        r = get_direct(body.url)
+
+        attempts.append({
+            "via": "direct",
+            "status": r.status_code,
+            "ok": looks_ok(r)
+        })
+
+        if looks_ok(r):
+            return {
+                "ok": True,
+                "via": "direct",
+                "html": r.text,
+                "attempts": attempts
+            }
+
+        return {
+            "ok": False,
+            "via": "direct",
+            "html": "",
+            "attempts": attempts
+        }
+
+    except requests.RequestException as e:
+        attempts.append({
+            "via": "direct",
+            "error_type": type(e).__name__,
+            "error": str(e)
+        })
+
+        return {
+            "ok": False,
+            "via": "direct",
+            "html": "",
+            "attempts": attempts
+        }
