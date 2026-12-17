@@ -30,6 +30,63 @@ class Req(BaseModel):
     url: str
 
 
+@app.get("/certificate-details")
+def certificate_details():
+    host = "icetrade.by"
+
+    try:
+        result = subprocess.run(
+            [
+                "openssl", "s_client",
+                "-connect", f"{host}:443",
+                "-servername", host,
+                "-showcerts"
+            ],
+            input="",
+            capture_output=True,
+            text=True,
+            timeout=20
+        )
+
+        output = result.stdout + "\n" + result.stderr
+
+        certificates = re.findall(
+            r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----",
+            output,
+            re.DOTALL
+        )
+
+        if not certificates:
+            return {"ok": False, "error": "Certificate not found"}
+
+        details = subprocess.run(
+            [
+                "openssl", "x509",
+                "-noout",
+                "-subject",
+                "-issuer",
+                "-ext", "authorityInfoAccess,subjectAltName"
+            ],
+            input=certificates[0],
+            capture_output=True,
+            text=True
+        )
+
+        return {
+            "ok": details.returncode == 0,
+            "certificate_details": details.stdout,
+            "error": details.stderr or None
+        }
+
+    except Exception as e:
+        return {
+            "ok": False,
+            "error_type": type(e).__name__,
+            "error": str(e)
+        }
+
+
+
 @app.get("/certificate-check")
 def certificate_check():
     host = "icetrade.by"
