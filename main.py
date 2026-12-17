@@ -5,6 +5,8 @@ import certifi
 import ssl
 import requests
 import socket
+import subprocess
+import re
 
 import requests
 from fastapi import FastAPI, Header, HTTPException
@@ -26,6 +28,71 @@ BLOCK_MARKERS = [
 
 class Req(BaseModel):
     url: str
+
+
+@app.get("/certificate-check")
+def certificate_check():
+    host = "icetrade.by"
+
+    try:
+        result = subprocess.run(
+            [
+                "openssl", "s_client",
+                "-connect", f"{host}:443",
+                "-servername", host,
+                "-showcerts",
+                "-CAfile", certifi.where()
+            ],
+            input="",
+            capture_output=True,
+            text=True,
+            timeout=20
+        )
+
+        output = result.stdout + "\n" + result.stderr
+
+        certificates = re.findall(
+            r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----",
+            output,
+            re.DOTALL
+        )
+
+        chain = []
+
+        for index, pem in enumerate(certificates):
+            cert_info = subprocess.run(
+                ["openssl", "x509", "-noout", "-subject", "-issuer", "-dates"],
+                input=pem,
+                capture_output=True,
+                text=True
+            )
+
+            chain.append({
+                "certificate_number": index + 1,
+                "details": cert_info.stdout.strip(),
+                "error": cert_info.stderr.strip() or None
+            })
+
+        verify_lines = [
+            line.strip()
+            for line in output.splitlines()
+            if "verify error" in line.lower()
+            or "verify return" in line.lower()
+            or "verification" in line.lower()
+        ]
+
+        return {
+            "host": host,
+            "certificates_found": len(certificates),
+            "chain": chain,
+            "verification_messages": verify_lines
+        }
+
+    except Exception as e:
+        return {
+            "error_type": type(e).__name__,
+            "error": str(e)
+        }
 
 
 @app.get("/tls-check")
